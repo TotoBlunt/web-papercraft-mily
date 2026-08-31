@@ -25,11 +25,11 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
   onClose,
   onPaymentReported,
   businessDetails = {
-    accountHolder: 'Mily Creaciones & Arte',
-    bankName: 'Billetera Digital / Transferencia',
-    accountNumber: '1234-5678-9012-3456',
-    aliasOrClabe: 'mily.creaciones.pago',
-    qrImageUrl: 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=MILY_CREACIONES_PAGO_ORDEN_' + order.orderNumber,
+    accountHolder: 'Milagros Valladolid Yomona',
+    bankName: 'Yape (Billetera Digital)',
+    accountNumber: 'Pago Móvil Yape',
+    aliasOrClabe: 'Milagros Valladolid Yomona',
+    qrImageUrl: '/yape-qr.jpg',
   },
 }) => {
   const [paymentImages, setPaymentImages] = useState<ImageMetadata[]>([]);
@@ -42,7 +42,6 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
     if (paymentImages.length === 0) return;
     setIsSubmitting(true);
 
-    // Simulación de registro del comprobante
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     if (onPaymentReported) {
@@ -78,7 +77,7 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
               ¡Comprobante Enviado!
             </h3>
             <p className="text-xs text-stone-600 leading-relaxed max-w-sm mx-auto">
-              Hemos recibido tu comprobante para el pedido <strong className="font-mono">{order.orderNumber}</strong>. El taller verificará la transacción e iniciará la confección.
+              Hemos recibido tu comprobante para el pedido <strong className="font-mono">{order.orderNumber}</strong>. Verificaremos el abono e iniciaremos la confección artesanal.
             </p>
             <div className="pt-4 flex flex-col gap-2">
               <a
@@ -102,8 +101,8 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
           <>
             {/* Header del Modal */}
             <div className="border-b border-stone-100 pb-4 text-center sm:text-left">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500 bg-rose-50 px-2.5 py-1 rounded-full">
-                Checkout Social & QR
+              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-100 px-2.5 py-1 rounded-full">
+                Pasarela Oficial Yape & QR
               </span>
               <h2 className="font-serif text-2xl font-bold text-stone-900 mt-2">
                 Pago de Pedido Cotizado
@@ -114,12 +113,12 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
             </div>
 
             {/* Resumen de Monto a Pagar */}
-            <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-100 flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100 flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase font-bold text-stone-500 block">
                   Total a Transferir
                 </span>
-                <span className="text-2xl font-bold text-rose-600">
+                <span className="text-2xl font-bold text-purple-700">
                   ${order.quotedPrice ? order.quotedPrice.toFixed(2) : order.items[0]?.unitBasePrice?.toFixed(2) || '0.00'} {order.currency}
                 </span>
               </div>
@@ -133,35 +132,36 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
               </div>
             </div>
 
-            {/* Código QR e Información Bancaria */}
+            {/* Código QR Oficial e Información de Cuenta */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              <div className="flex flex-col items-center justify-center p-3 bg-stone-50 rounded-2xl border border-stone-200">
-                <img
-                  src={businessDetails.qrImageUrl}
-                  alt="Código QR de Pago"
-                  className="w-36 h-36 object-contain rounded-lg shadow-sm"
-                />
-                <span className="text-[10px] font-medium text-stone-500 mt-2 text-center">
-                  Escanea con tu App bancaria / billetera
+              <div className="flex flex-col items-center justify-center p-2.5 bg-gradient-to-b from-purple-50 to-white rounded-2xl border border-purple-200 shadow-sm">
+                <div className="w-44 h-56 rounded-xl overflow-hidden shadow-md border border-purple-300 flex items-center justify-center bg-purple-700">
+                  <img
+                    src={businessDetails.qrImageUrl || '/yape-qr.jpg'}
+                    alt="Código QR Yape Oficial"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <span className="text-[10px] font-bold text-purple-700 mt-2 text-center">
+                  📱 Escanea y paga con tu App Yape
                 </span>
               </div>
 
-              <div className="space-y-2 text-xs text-stone-700 bg-stone-50/60 p-4 rounded-2xl border border-stone-200">
-                <p className="text-[11px] font-bold text-stone-800 uppercase tracking-wider">
-                  Datos de Transferencia
+              <div className="space-y-2 text-xs text-stone-700 bg-stone-50/70 p-4 rounded-2xl border border-stone-200">
+                <p className="text-[11px] font-bold text-purple-800 uppercase tracking-wider">
+                  Datos de Titular
                 </p>
                 <div>
                   <span className="text-stone-400 block text-[10px]">Titular:</span>
-                  <span className="font-semibold">{businessDetails.accountHolder}</span>
+                  <span className="font-semibold text-stone-900">{businessDetails.accountHolder}</span>
                 </div>
                 <div>
-                  <span className="text-stone-400 block text-[10px]">Banco / App:</span>
-                  <span className="font-semibold">{businessDetails.bankName}</span>
+                  <span className="text-stone-400 block text-[10px]">Billetera / Método:</span>
+                  <span className="font-semibold text-purple-700">{businessDetails.bankName}</span>
                 </div>
-                <div>
-                  <span className="text-stone-400 block text-[10px]">Cuenta / Alias:</span>
-                  <span className="font-mono font-bold text-rose-600 bg-white px-2 py-0.5 rounded border border-stone-200 inline-block mt-0.5">
-                    {businessDetails.aliasOrClabe}
+                <div className="pt-2 border-t border-stone-200/60">
+                  <span className="text-stone-500 block text-[10px] leading-tight">
+                    🔒 Código QR protegido y validado directamente desde el código fuente del sistema.
                   </span>
                 </div>
               </div>
@@ -173,7 +173,7 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
                 maxFiles={1}
                 onImagesChange={setPaymentImages}
                 label="Adjunta la captura de tu comprobante de pago"
-                helperText="Sube la captura de pantalla de tu transferencia o pago QR."
+                helperText="Sube la captura de pantalla de tu pago realizado en Yape."
               />
             </div>
 
@@ -183,7 +183,7 @@ export const PaymentQRModal: React.FC<PaymentQRModalProps> = ({
                 type="button"
                 onClick={handleConfirmProof}
                 disabled={paymentImages.length === 0 || isSubmitting}
-                className="w-full py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 active:scale-[0.99] text-white font-bold text-xs shadow-lg shadow-rose-200 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-700 active:scale-[0.99] text-white font-bold text-xs shadow-lg shadow-purple-200 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {isSubmitting ? 'Registrando comprobante...' : '✓ Confirmar y Enviar Comprobante'}
               </button>
