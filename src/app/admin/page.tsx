@@ -22,114 +22,16 @@ import {
   deleteProduct 
 } from '@/services/productService';
 import { 
+  subscribeToOrders, 
+  saveOrderState 
+} from '@/services/orderService';
+import { 
   quoteOrder, 
   confirmPayment, 
   startProduction, 
   markDelivered 
 } from '@/services/orderStatus';
 import { generateWhatsAppLink } from '@/utils/whatsapp';
-
-// Mock inicial de pedidos para el tablero Kanban
-const INITIAL_ORDERS: OrderDocument[] = [
-  {
-    id: 'ord_001',
-    orderNumber: 'ORD-2026-1042',
-    customerContact: {
-      fullName: 'Valeria Morales',
-      email: 'valeria@example.com',
-      phoneWhatsApp: '+525544332211',
-      contactPreference: 'whatsapp',
-    },
-    shippingDetails: {
-      deliveryMethod: 'delivery',
-      shippingAddress: 'Calle Nogales 12, Col. Roma',
-      deliveryCity: 'CDMX',
-    },
-    items: [
-      {
-        title: 'Cajitas de Cumpleaños Shaker Princesas (x15)',
-        category: 'cajitas_cumpleanos',
-        quantity: 1,
-        unitBasePrice: 22.00,
-        customizationNotes: 'Nombre: Sofía (4 años). Paleta lila pastel y dorado.',
-      },
-    ],
-    referenceImages: [
-      {
-        url: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=800&q=80',
-        storagePath: 'orders/ord_001/ref1.jpg',
-      },
-    ],
-    status: 'solicitado',
-    statusHistory: [],
-    currency: 'USD',
-    createdAt: '2026-08-30T10:00:00.000Z',
-    updatedAt: '2026-08-30T10:00:00.000Z',
-  },
-  {
-    id: 'ord_002',
-    orderNumber: 'ORD-2026-1043',
-    customerContact: {
-      fullName: 'Carlos Mendoza',
-      email: 'carlos.m@example.com',
-      phoneWhatsApp: '+525599887766',
-      contactPreference: 'whatsapp',
-    },
-    shippingDetails: {
-      deliveryMethod: 'pickup',
-    },
-    items: [
-      {
-        title: 'Escultura Papercraft Casco Samurai 3D',
-        category: 'papercraft',
-        quantity: 1,
-        unitBasePrice: 35.00,
-        customizationNotes: 'Color negro mate con acentos en rojo carmesí.',
-      },
-    ],
-    referenceImages: [],
-    status: 'cotizado',
-    quotedPrice: 38.00,
-    complexity: 'alta',
-    estimatedDeliveryDate: '2026-09-05',
-    statusHistory: [],
-    currency: 'USD',
-    createdAt: '2026-08-29T14:30:00.000Z',
-    updatedAt: '2026-08-30T09:15:00.000Z',
-  },
-  {
-    id: 'ord_003',
-    orderNumber: 'ORD-2026-1044',
-    customerContact: {
-      fullName: 'Mariana Silva',
-      email: 'mariana.silva@example.com',
-      phoneWhatsApp: '+525566778899',
-      contactPreference: 'whatsapp',
-    },
-    shippingDetails: {
-      deliveryMethod: 'delivery',
-      shippingAddress: 'Av. Insurgentes Sur 1450',
-      deliveryCity: 'CDMX',
-    },
-    items: [
-      {
-        title: 'Ramo 24 Rosas Eternas Rosa Pastel & Perlas',
-        category: 'flores_eternas',
-        quantity: 1,
-        unitBasePrice: 55.00,
-        customizationNotes: 'Dedicatoria impresa en tarjeta especial de cumpleaños.',
-      },
-    ],
-    referenceImages: [],
-    status: 'pagado',
-    quotedPrice: 55.00,
-    complexity: 'media',
-    statusHistory: [],
-    currency: 'USD',
-    createdAt: '2026-08-28T18:00:00.000Z',
-    updatedAt: '2026-08-30T11:00:00.000Z',
-  },
-];
 
 const STATUS_COLUMNS: { key: OrderStatus; label: string; badgeColor: string }[] = [
   { key: 'solicitado', label: '1. Solicitados', badgeColor: 'bg-amber-100 text-amber-800' },
@@ -142,7 +44,7 @@ const STATUS_COLUMNS: { key: OrderStatus; label: string; badgeColor: string }[] 
 export default function AdminDashboardPage() {
   const { user, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<'kanban' | 'new-product' | 'products-list'>('kanban');
-  const [orders, setOrders] = useState<OrderDocument[]>(INITIAL_ORDERS);
+  const [orders, setOrders] = useState<OrderDocument[]>([]);
   const [liveProducts, setLiveProducts] = useState<ProductDocument[]>([]);
   
   // Modal de evaluación y cotización
@@ -179,12 +81,20 @@ export default function AdminDashboardPage() {
   const [isUpdatingProduct, setIsUpdatingProduct] = useState(false);
   const [editErrorAlert, setEditErrorAlert] = useState<string | null>(null);
 
-  // Cargar productos en tiempo real
+  // Cargar productos y pedidos en tiempo real
   useEffect(() => {
-    const unsubscribe = subscribeToProducts((prods) => {
+    const unsubscribeProducts = subscribeToProducts((prods) => {
       setLiveProducts(prods);
     });
-    return () => unsubscribe();
+
+    const unsubscribeOrders = subscribeToOrders((liveOrders) => {
+      setOrders(liveOrders);
+    });
+
+    return () => {
+      unsubscribeProducts();
+      unsubscribeOrders();
+    };
   }, []);
 
   // Abrir modal de edición con datos precargados
@@ -211,7 +121,6 @@ export default function AdminDashboardPage() {
     try {
       let updatedImages: ImageMetadata[] = [...(editingProduct.images || [])];
 
-      // Si se seleccionaron nuevas imágenes, procesarlas
       if (editRawFiles.length > 0) {
         for (const file of editRawFiles) {
           const meta = await uploadProductImage(file, editingProduct.slug);
@@ -238,7 +147,6 @@ export default function AdminDashboardPage() {
 
       await updateProduct(editingProduct.id, updatedPayload);
 
-      // Actualizar estado local inmediatamente
       setLiveProducts((prev) =>
         prev.map((p) => (p.id === editingProduct.id ? { ...p, ...updatedPayload } : p))
       );
@@ -252,8 +160,8 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Ejecución de Cotización
-  const handleExecuteQuote = () => {
+  // Ejecución de Cotización: Guarda en Firestore y abre WhatsApp automáticamente
+  const handleExecuteQuote = async () => {
     if (!evaluatingOrder) return;
 
     try {
@@ -265,17 +173,25 @@ export default function AdminDashboardPage() {
         adminUid: user?.email || 'admin_panel',
       });
 
+      // Guardar cambio de estado en Firestore
+      await saveOrderState(updated);
+
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
       setEvaluatingOrder(null);
+
+      // Disparar WhatsApp en automático con mensaje listo para enviar
+      const whatsappUrl = generateWhatsAppLink(updated, { senderRole: 'admin' });
+      window.open(whatsappUrl, '_blank');
     } catch (err: any) {
       alert(err.message);
     }
   };
 
   // Confirmar Pago
-  const handleConfirmPayment = (order: OrderDocument) => {
+  const handleConfirmPayment = async (order: OrderDocument) => {
     try {
       const updated = confirmPayment(order, { adminUid: user?.email || 'admin_panel' });
+      await saveOrderState(updated);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
     } catch (err: any) {
       alert(err.message);
@@ -283,9 +199,10 @@ export default function AdminDashboardPage() {
   };
 
   // Iniciar Producción
-  const handleStartProduction = (order: OrderDocument) => {
+  const handleStartProduction = async (order: OrderDocument) => {
     try {
       const updated = startProduction(order, user?.email || 'admin_panel');
+      await saveOrderState(updated);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
     } catch (err: any) {
       alert(err.message);
@@ -293,9 +210,10 @@ export default function AdminDashboardPage() {
   };
 
   // Marcar Entregado
-  const handleMarkDelivered = (order: OrderDocument) => {
+  const handleMarkDelivered = async (order: OrderDocument) => {
     try {
       const updated = markDelivered(order, user?.email || 'admin_panel');
+      await saveOrderState(updated);
       setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
     } catch (err: any) {
       alert(err.message);
@@ -314,7 +232,6 @@ export default function AdminDashboardPage() {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)+/g, '') || `prod-${Date.now()}`;
 
-      // Subir imágenes seleccionadas tras compresión
       const uploadedImages: ImageMetadata[] = [];
       for (const file of productRawFiles) {
         const meta = await uploadProductImage(file, slug);
@@ -444,7 +361,7 @@ export default function AdminDashboardPage() {
               <div className="flex justify-between items-center">
                 <div>
                   <h2 className="font-serif text-2xl font-bold text-stone-900">Tablero de Producción</h2>
-                  <p className="text-xs text-stone-500">Supervisa las etapas desde la solicitud hasta la entrega física.</p>
+                  <p className="text-xs text-stone-500">Supervisa pedidos reales de clientes en tiempo real.</p>
                 </div>
               </div>
 
@@ -483,6 +400,7 @@ export default function AdminDashboardPage() {
                               <div>
                                 <h4 className="font-semibold text-stone-800 line-clamp-1">{primaryItem?.title}</h4>
                                 <p className="text-[11px] text-stone-500">{order.customerContact.fullName}</p>
+                                <p className="text-[10px] text-stone-400 font-mono mt-0.5">📞 {order.customerContact.phoneWhatsApp}</p>
                               </div>
 
                               {primaryItem?.customizationNotes && (
@@ -491,10 +409,23 @@ export default function AdminDashboardPage() {
                                 </div>
                               )}
 
+                              {order.referenceImages && order.referenceImages.length > 0 && (
+                                <div className="pt-1">
+                                  <span className="text-[10px] text-stone-400 block mb-1">Fotos adjuntas ({order.referenceImages.length}):</span>
+                                  <div className="flex gap-1.5 overflow-x-auto">
+                                    {order.referenceImages.map((img, idx) => (
+                                      <a key={idx} href={img.url} target="_blank" rel="noreferrer" className="w-10 h-10 rounded-lg overflow-hidden border border-stone-200 shrink-0">
+                                        <img src={img.url} alt="Ref" className="w-full h-full object-cover" />
+                                      </a>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
                               {order.quotedPrice && (
                                 <div className="flex justify-between items-center text-stone-700 font-semibold pt-1 border-t border-stone-100">
                                   <span>Cotizado:</span>
-                                  <span className="text-rose-600">${order.quotedPrice.toFixed(2)} USD</span>
+                                  <span className="text-rose-600 font-bold">${order.quotedPrice.toFixed(2)} USD</span>
                                 </div>
                               )}
 
@@ -506,9 +437,9 @@ export default function AdminDashboardPage() {
                                       setEvaluatingOrder(order);
                                       setQuotedPriceInput(primaryItem?.unitBasePrice || 25);
                                     }}
-                                    className="w-full py-1.5 rounded-lg bg-amber-500 text-white font-semibold hover:bg-amber-600 transition-colors"
+                                    className="w-full py-1.5 rounded-lg bg-amber-500 text-white font-bold hover:bg-amber-600 transition-colors shadow-sm flex items-center justify-center gap-1"
                                   >
-                                    ⚡ Evaluar & Cotizar
+                                    <span>⚡ Evaluar & Cotizar</span>
                                   </button>
                                 )}
 
@@ -560,7 +491,7 @@ export default function AdminDashboardPage() {
                                     rel="noreferrer"
                                     className="w-full py-1 rounded-lg border border-stone-200 text-stone-600 hover:bg-stone-50 text-center text-[10px] font-medium"
                                   >
-                                    💬 WhatsApp Directo
+                                    💬 Abrir Chat de WhatsApp
                                   </a>
                                 )}
                               </div>
@@ -905,13 +836,13 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* MODAL DE EVALUACIÓN Y COTIZACIÓN RÁPIDA */}
+          {/* MODAL DE EVALUACIÓN Y COTIZACIÓN RÁPIDA (SOLICITADO -> COTIZADO) */}
           {evaluatingOrder && (
             <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 text-xs animate-fadeIn">
                 <div className="flex justify-between items-center border-b pb-3">
                   <h3 className="font-serif text-lg font-bold text-stone-900">
-                    Evaluar Complejidad: {evaluatingOrder.orderNumber}
+                    Evaluar & Cotizar: {evaluatingOrder.orderNumber}
                   </h3>
                   <button
                     onClick={() => setEvaluatingOrder(null)}
@@ -921,9 +852,15 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
 
-                <div className="p-3 bg-stone-50 rounded-xl space-y-1">
+                <div className="p-3 bg-stone-50 rounded-xl space-y-1.5">
                   <p><strong>Cliente:</strong> {evaluatingOrder.customerContact.fullName}</p>
-                  <p><strong>Detalle:</strong> {evaluatingOrder.items[0]?.customizationNotes || 'Sin notas'}</p>
+                  <p><strong>WhatsApp:</strong> <span className="font-mono text-emerald-700 font-semibold">{evaluatingOrder.customerContact.phoneWhatsApp}</span></p>
+                  <p><strong>Producto:</strong> {evaluatingOrder.items[0]?.title}</p>
+                  {evaluatingOrder.items[0]?.customizationNotes && (
+                    <p className="text-[11px] text-stone-600 bg-white p-2 rounded-lg border border-stone-200">
+                      <strong>Detalles:</strong> &quot;{evaluatingOrder.items[0].customizationNotes}&quot;
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -948,14 +885,15 @@ export default function AdminDashboardPage() {
                     required
                     value={quotedPriceInput}
                     onChange={(e) => setQuotedPriceInput(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 rounded-xl border border-stone-200"
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-bold text-rose-600"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Fecha Estimada de Entrega</label>
+                  <label className="block font-semibold text-stone-700 mb-1">Fecha Estimada de Entrega *</label>
                   <input
                     type="date"
+                    required
                     value={deliveryDateInput}
                     onChange={(e) => setDeliveryDateInput(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-200"
@@ -963,10 +901,10 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">Notas Internas de Evaluación</label>
+                  <label className="block font-semibold text-stone-700 mb-1">Notas Internas (Opcional)</label>
                   <input
                     type="text"
-                    placeholder="Ej: Requiere 3 días de secado..."
+                    placeholder="Ej: Incluye cinta especial y dedicatoria..."
                     value={evaluationNotesInput}
                     onChange={(e) => setEvaluationNotesInput(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-stone-200"
@@ -976,15 +914,15 @@ export default function AdminDashboardPage() {
                 <div className="flex gap-2 pt-2">
                   <button
                     onClick={() => setEvaluatingOrder(null)}
-                    className="w-1/2 py-2.5 rounded-xl border border-stone-200 font-semibold text-stone-600 hover:bg-stone-50"
+                    className="w-1/3 py-2.5 rounded-xl border border-stone-200 font-semibold text-stone-600 hover:bg-stone-50"
                   >
                     Cancelar
                   </button>
                   <button
                     onClick={handleExecuteQuote}
-                    className="w-1/2 py-2.5 rounded-xl bg-rose-500 text-white font-bold hover:bg-rose-600 shadow"
+                    className="w-2/3 py-2.5 rounded-xl bg-rose-500 text-white font-bold hover:bg-rose-600 shadow flex items-center justify-center gap-1.5"
                   >
-                    ✓ Cotizar & Generar WhatsApp
+                    <span>✓ Cotizar & Abrir WhatsApp</span>
                   </button>
                 </div>
               </div>

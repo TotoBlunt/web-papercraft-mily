@@ -4,8 +4,10 @@ import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { ImageUploader } from '@/components/ImageUploader';
-import { ImageMetadata, OrderDocument, OrderStatus, ProductDocument } from '@/types';
-import { getPublishedProducts } from '@/services/productService';
+import { ImageMetadata, OrderDocument, ProductDocument } from '@/types';
+import { getPublishedProducts, uploadProductImage } from '@/services/productService';
+import { createOrder } from '@/services/orderService';
+import { generateWhatsAppLink } from '@/utils/whatsapp';
 
 interface ProductDetailPageProps {
   params: Promise<{ id: string }>;
@@ -36,7 +38,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
   // Estado del formulario de personalización y pedido
   const [quantity, setQuantity] = useState(1);
   const [customizationNotes, setCustomizationNotes] = useState('');
-  const [referenceImages, setReferenceImages] = useState<ImageMetadata[]>([]);
+  const [referenceRawFiles, setReferenceRawFiles] = useState<File[]>([]);
   
   // Datos de Contacto
   const [fullName, setFullName] = useState('');
@@ -52,56 +54,85 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
   // Estado de envío
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState<OrderDocument | null>(null);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  // Validación de WhatsApp: solo números, +, y espacios
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    const sanitized = val.replace(/[^0-9+ ]/g, '');
+    setPhoneWhatsApp(sanitized);
+    if (phoneError) setPhoneError(null);
+  };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPhoneError(null);
+
+    // Validar longitud mínima de teléfono
+    const digitsOnly = phoneWhatsApp.replace(/[^0-9]/g, '');
+    if (digitsOnly.length < 8) {
+      setPhoneError('Por favor ingresa un número de WhatsApp válido (mínimo 8 dígitos).');
+      return;
+    }
+
     setIsSubmitting(true);
 
-    // Estructura de pedido alineada al 100% con el esquema del Agente B
-    const newOrder: OrderDocument = {
-      id: `ord_${Date.now()}`,
-      orderNumber: `ORD-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      customerId: 'guest_user_demo',
-      customerContact: {
-        fullName,
-        email,
-        phoneWhatsApp,
-        contactPreference,
-      },
-      shippingDetails: {
-        deliveryMethod,
-        shippingAddress: deliveryMethod === 'delivery' ? shippingAddress : undefined,
-        deliveryCity: deliveryMethod === 'delivery' ? deliveryCity : undefined,
-      },
-      items: [
-        {
-          productId: product.id,
-          title: product.title,
-          category: product.category,
-          quantity,
-          unitBasePrice: product.basePrice,
-          customizationNotes,
-        },
-      ],
-      referenceImages,
-      status: 'solicitado',
-      statusHistory: [
-        {
-          status: 'solicitado',
-          changedAt: new Date().toISOString(),
-          changedBy: 'customer',
-          notes: 'Pedido solicitado desde la web',
-        },
-      ],
-      currency: product.currency || 'USD',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    try {
+      // Subir fotos de referencia si el cliente seleccionó alguna
+      const uploadedRefImages: ImageMetadata[] = [];
+      for (const file of referenceRawFiles) {
+        const meta = await uploadProductImage(file, 'orders');
+        uploadedRefImages.push(meta);
+      }
 
-    // Simulación de guardado en Firestore
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    setSubmittedOrder(newOrder);
-    setIsSubmitting(false);
+      const orderNumber = `ORD-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const newOrderData: Omit<OrderDocument, 'id' | 'createdAt' | 'updatedAt'> = {
+        orderNumber,
+        customerId: 'guest_user',
+        customerContact: {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phoneWhatsApp: phoneWhatsApp.trim(),
+          contactPreference,
+        },
+        shippingDetails: {
+          deliveryMethod,
+          shippingAddress: deliveryMethod === 'delivery' ? shippingAddress.trim() : undefined,
+          deliveryCity: deliveryMethod === 'delivery' ? deliveryCity.trim() : undefined,
+        },
+        items: [
+          {
+            productId: product.id,
+            title: product.title,
+            category: product.category,
+            quantity,
+            unitBasePrice: product.basePrice,
+            customizationNotes: customizationNotes.trim(),
+          },
+        ],
+        referenceImages: uploadedRefImages,
+        status: 'solicitado',
+        statusHistory: [
+          {
+            status: 'solicitado',
+            changedAt: new Date().toISOString(),
+            changedBy: 'customer',
+            notes: 'Pedido solicitado desde la web',
+          },
+        ],
+        currency: product.currency || 'USD',
+      };
+
+      // Guardar pedido real en Firestore
+      const created = await createOrder(newOrderData);
+      setSubmittedOrder(created);
+    } catch (err: any) {
+      console.error('Error al registrar pedido:', err);
+      alert('Hubo un problema al registrar tu pedido. Por favor intenta nuevamente.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -150,10 +181,18 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           </div>
 
           <p className="text-xs text-stone-500 mt-6 leading-relaxed">
-            Nuestro equipo revisará los detalles de personalización y tiempos de elaboración. Te contactaremos vía WhatsApp/Telegram con la cotización final y el QR de pago.
+            Hemos registrado tu pedido en nuestro taller. Recibirás tu cotización formal con el precio final y enlace de pago directamente a tu WhatsApp.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
+            <a
+              href={generateWhatsAppLink(submittedOrder, { senderRole: 'customer' })}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-6 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-all shadow-md flex items-center justify-center gap-2"
+            >
+              <span>💬 Notificar por WhatsApp al Taller</span>
+            </a>
             <Link
               href="/"
               className="px-6 py-2.5 rounded-full bg-rose-500 text-white text-xs font-semibold hover:bg-rose-600 transition-all shadow-md"
@@ -170,7 +209,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           <div className="lg:col-span-6 space-y-4">
             <div className="relative rounded-3xl overflow-hidden bg-white border border-stone-200 shadow-sm aspect-4/5">
               <img
-                src={product.featuredImage.url}
+                src={product.featuredImage?.url || product.images?.[0]?.url || 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?w=800&q=80'}
                 alt={product.title}
                 className="w-full h-full object-cover"
               />
@@ -186,7 +225,7 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3 bg-stone-50 rounded-xl">
                   <span className="text-stone-400 block uppercase font-bold text-[10px]">Tiempo Estimado</span>
-                  <span className="font-semibold text-stone-800">{product.estimatedProductionDays} a 5 días hábiles</span>
+                  <span className="font-semibold text-stone-800">{product.estimatedProductionDays || 3} a 5 días hábiles</span>
                 </div>
                 <div className="p-3 bg-stone-50 rounded-xl">
                   <span className="text-stone-400 block uppercase font-bold text-[10px]">Categoría</span>
@@ -243,39 +282,40 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
                     />
                   </div>
 
-                  {/* Componente Uploader para Firebase Storage */}
+                  {/* Subida de Fotos de Referencia */}
                   <ImageUploader
                     maxFiles={3}
-                    onImagesChange={setReferenceImages}
-                    label="Imágenes de referencia o inspiración"
+                    onFilesChange={setReferenceRawFiles}
+                    label="Fotos de referencia o inspiración (Opcional)"
+                    helperText="Sube fotos de ideas que tengas para tu pedido."
                   />
                 </div>
               )}
 
               {/* Cantidad */}
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-stone-700">Cantidad:</label>
-                <div className="flex items-center space-x-2">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-2">Cantidad de Piezas:</label>
+                <div className="flex items-center space-x-3">
                   <button
                     type="button"
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="w-8 h-8 rounded-full border border-stone-300 flex items-center justify-center text-sm font-bold text-stone-600 hover:bg-stone-100"
+                    className="w-8 h-8 rounded-full border border-stone-300 flex items-center justify-center font-bold text-stone-600 hover:bg-stone-100"
                   >
                     -
                   </button>
-                  <span className="text-sm font-bold text-stone-800 w-8 text-center">{quantity}</span>
+                  <span className="font-mono text-sm font-bold w-6 text-center">{quantity}</span>
                   <button
                     type="button"
                     onClick={() => setQuantity(quantity + 1)}
-                    className="w-8 h-8 rounded-full border border-stone-300 flex items-center justify-center text-sm font-bold text-stone-600 hover:bg-stone-100"
+                    className="w-8 h-8 rounded-full border border-stone-300 flex items-center justify-center font-bold text-stone-600 hover:bg-stone-100"
                   >
                     +
                   </button>
                 </div>
               </div>
 
-              {/* Datos del Cliente */}
-              <div className="space-y-3 pt-2 border-t border-stone-100">
+              {/* Datos de Contacto */}
+              <div className="space-y-4 pt-2 border-t border-stone-100">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400">
                   Datos de Contacto para Cotización
                 </h3>
@@ -298,16 +338,22 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
                     <input
                       type="tel"
                       required
-                      placeholder="+52 55 1234 5678"
+                      placeholder="+51 987 654 321"
                       value={phoneWhatsApp}
-                      onChange={(e) => setPhoneWhatsApp(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 outline-none"
+                      onChange={handlePhoneChange}
+                      className={`w-full px-3 py-2 text-xs rounded-xl border ${phoneError ? 'border-red-400 bg-red-50/40' : 'border-stone-200 bg-stone-50/50'} focus:bg-white focus:ring-2 focus:ring-rose-400 outline-none`}
                     />
+                    {phoneError && (
+                      <p className="text-[10px] text-red-600 mt-1 font-medium">{phoneError}</p>
+                    )}
+                    <span className="text-[10px] text-stone-400 block mt-0.5">
+                      Solo números o signo + (Ej: +51 987654321)
+                    </span>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1">Correo Electrónico</label>
+                  <label className="block text-xs font-medium text-stone-700 mb-1">Correo Electrónico (Opcional)</label>
                   <input
                     type="email"
                     placeholder="maria@ejemplo.com"
@@ -350,43 +396,50 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
                 </div>
 
                 {deliveryMethod === 'delivery' && (
-                  <div className="space-y-2 pt-2">
-                    <input
-                      type="text"
-                      placeholder="Dirección completa de entrega"
-                      value={shippingAddress}
-                      onChange={(e) => setShippingAddress(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 focus:ring-2 focus:ring-rose-400 outline-none"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Ciudad / Municipio"
-                      value={deliveryCity}
-                      onChange={(e) => setDeliveryCity(e.target.value)}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 focus:ring-2 focus:ring-rose-400 outline-none"
-                    />
+                  <div className="space-y-3 pt-2 animate-fadeIn">
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1">Dirección de Entrega *</label>
+                      <input
+                        type="text"
+                        required={deliveryMethod === 'delivery'}
+                        placeholder="Calle, número, urbanización / referencia"
+                        value={shippingAddress}
+                        onChange={(e) => setShippingAddress(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-stone-700 mb-1">Ciudad / Distrito *</label>
+                      <input
+                        type="text"
+                        required={deliveryMethod === 'delivery'}
+                        placeholder="Lima, Miraflores, San Isidro..."
+                        value={deliveryCity}
+                        onChange={(e) => setDeliveryCity(e.target.value)}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:ring-2 focus:ring-rose-400 outline-none"
+                      />
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Botón Principal CTA */}
+              {/* Botón CTA */}
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3.5 px-6 rounded-2xl bg-rose-500 hover:bg-rose-600 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-rose-200 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-4 rounded-full bg-rose-500 hover:bg-rose-600 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-rose-200 transition-all flex items-center justify-center space-x-2 disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <span>Procesando solicitud...</span>
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    <span>Procesando Solicitud...</span>
+                  </>
                 ) : (
                   <>
-                    <span>🌸 Solicitar Pedido Personalizado</span>
+                    <span>🌸 Solicitar Cotización de Pedido</span>
                   </>
                 )}
               </button>
-
-              <p className="text-[11px] text-center text-stone-400">
-                🔒 No se realizará ningún cargo ahora. Recibirás tu presupuesto detallado con QR de pago tras evaluar el diseño.
-              </p>
             </form>
           </div>
         </div>
