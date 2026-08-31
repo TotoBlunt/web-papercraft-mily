@@ -2,9 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
 
 export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, isAdmin, signOut } = useAuth();
 
   return (
     <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-rose-100 shadow-sm transition-all">
@@ -37,12 +39,23 @@ export const Navbar: React.FC = () => {
             <Link href="/#como-funciona" className="text-sm font-medium text-stone-700 hover:text-rose-600 transition-colors">
               ¿Cómo pedir?
             </Link>
-            <Link 
-              href="/admin" 
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200 hover:text-stone-900 transition-all border border-stone-200"
-            >
-              🔒 Admin Panel
-            </Link>
+            
+            {isAdmin && (
+              <div className="flex items-center gap-2 pl-2 border-l border-stone-200">
+                <Link 
+                  href="/admin" 
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition-all border border-rose-200"
+                >
+                  ⚙️ Panel Admin
+                </Link>
+                <button
+                  onClick={() => signOut()}
+                  className="text-xs text-stone-500 hover:text-red-600 transition-colors underline"
+                >
+                  Salir
+                </button>
+              </div>
+            )}
           </nav>
 
           {/* Botón CTA y Menú Móvil */}
@@ -97,13 +110,27 @@ export const Navbar: React.FC = () => {
           >
             ¿Cómo pedir?
           </Link>
-          <Link 
-            href="/admin" 
-            onClick={() => setMobileMenuOpen(false)}
-            className="block px-3 py-2 rounded-md text-base font-medium text-stone-700 hover:bg-stone-100"
-          >
-            🔒 Panel de Administración
-          </Link>
+          
+          {isAdmin && (
+            <div className="pt-2 border-t border-stone-100 space-y-2">
+              <Link 
+                href="/admin" 
+                onClick={() => setMobileMenuOpen(false)}
+                className="block px-3 py-2 rounded-md text-base font-medium text-rose-700 bg-rose-50 hover:bg-rose-100"
+              >
+                ⚙️ Panel de Administración
+              </Link>
+              <button 
+                onClick={() => {
+                  signOut();
+                  setMobileMenuOpen(false);
+                }}
+                className="block w-full text-left px-3 py-2 rounded-md text-sm font-medium text-red-600 hover:bg-red-50"
+              >
+                Cerrar Sesión Admin
+              </button>
+            </div>
+          )}
         </div>
       )}
     </header>

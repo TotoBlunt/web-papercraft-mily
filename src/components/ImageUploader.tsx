@@ -5,7 +5,8 @@ import { ImageMetadata } from '@/types';
 
 interface ImageUploaderProps {
   maxFiles?: number;
-  onImagesChange: (images: ImageMetadata[]) => void;
+  onImagesChange?: (images: ImageMetadata[]) => void;
+  onFilesChange?: (files: File[]) => void;
   label?: string;
   helperText?: string;
 }
@@ -13,10 +14,12 @@ interface ImageUploaderProps {
 export const ImageUploader: React.FC<ImageUploaderProps> = ({
   maxFiles = 3,
   onImagesChange,
+  onFilesChange,
   label = 'Fotos de referencia o inspiración',
   helperText = 'Sube hasta 3 imágenes en formato JPG, PNG o WebP (máx. 5MB c/u)',
 }) => {
   const [images, setImages] = useState<ImageMetadata[]>([]);
+  const [rawFiles, setRawFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -26,29 +29,41 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
     setIsUploading(true);
 
     const newImages: ImageMetadata[] = [];
+    const newRawFiles: File[] = [];
     const filesToProcess = Array.from(files).slice(0, maxFiles - images.length);
 
     filesToProcess.forEach((file) => {
-      // Simulación de previsualización local mientras se conecta con Firebase Storage
       const previewUrl = URL.createObjectURL(file);
       const tempMetadata: ImageMetadata = {
         url: previewUrl,
-        storagePath: `orders/temp/references/${Date.now()}_${file.name}`,
+        storagePath: `temp/${Date.now()}_${file.name}`,
         altText: file.name,
       };
       newImages.push(tempMetadata);
+      newRawFiles.push(file);
     });
 
-    const updated = [...images, ...newImages];
-    setImages(updated);
-    onImagesChange(updated);
+    const updatedImages = [...images, ...newImages];
+    const updatedFiles = [...rawFiles, ...newRawFiles];
+
+    setImages(updatedImages);
+    setRawFiles(updatedFiles);
+    
+    if (onImagesChange) onImagesChange(updatedImages);
+    if (onFilesChange) onFilesChange(updatedFiles);
+
     setIsUploading(false);
   };
 
   const handleRemove = (index: number) => {
-    const updated = images.filter((_, i) => i !== index);
-    setImages(updated);
-    onImagesChange(updated);
+    const updatedImages = images.filter((_, i) => i !== index);
+    const updatedFiles = rawFiles.filter((_, i) => i !== index);
+
+    setImages(updatedImages);
+    setRawFiles(updatedFiles);
+
+    if (onImagesChange) onImagesChange(updatedImages);
+    if (onFilesChange) onFilesChange(updatedFiles);
   };
 
   return (
@@ -56,7 +71,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
       <div className="flex justify-between items-baseline">
         <label className="block text-sm font-semibold text-stone-700">{label}</label>
         <span className="text-xs text-stone-400 font-medium">
-          {images.length}/{maxFiles} subidas
+          {images.length}/{maxFiles} seleccionadas
         </span>
       </div>
 

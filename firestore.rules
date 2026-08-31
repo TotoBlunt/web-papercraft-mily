@@ -2,8 +2,30 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+
+    // Funciones auxiliares
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // 1. Colección de Productos (Catálogo)
+    // Lectura abierta para todos los visitantes; Creación/Edición/Eliminación solo administrador autenticado
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // 2. Colección de Pedidos
+    // Los clientes pueden registrar pedidos; solo el administrador autenticado puede listar, cotizar y actualizar estados
+    match /orders/{orderId} {
+      allow read: if isAuthenticated();
+      allow create: if true;
+      allow update, delete: if isAuthenticated();
+    }
+
+    // 3. Documentos de usuarios / administración
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
     }
   }
 }

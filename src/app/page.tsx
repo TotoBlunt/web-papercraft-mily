@@ -1,8 +1,24 @@
-import React from 'react';
+'use client';
+
+import React, { useState, useEffect } from 'react';
 import { ProductGrid } from '@/components/ProductGrid';
+import { ProductDocument } from '@/types';
 import { MOCK_PRODUCTS } from '@/data/mockProducts';
+import { subscribeToProducts } from '@/services/productService';
 
 export default function HomePage() {
+  const [products, setProducts] = useState<ProductDocument[]>(MOCK_PRODUCTS);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToProducts((liveProducts) => {
+      if (liveProducts && liveProducts.length > 0) {
+        setProducts(liveProducts);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
   return (
     <main className="min-h-screen bg-stone-50/50">
       
@@ -42,7 +58,7 @@ export default function HomePage() {
       </section>
 
       {/* Catálogo Principal (Masonry Grid) */}
-      <ProductGrid products={MOCK_PRODUCTS} />
+      <ProductGrid products={products} />
 
       {/* Sección "¿Cómo Funciona el Pedido?" */}
       <section id="como-funciona" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-stone-200/60 mt-12">

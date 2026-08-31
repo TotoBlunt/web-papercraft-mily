@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import { MOCK_PRODUCTS } from '@/data/mockProducts';
 import { ImageUploader } from '@/components/ImageUploader';
-import { ImageMetadata, OrderDocument, OrderStatus } from '@/types';
+import { ImageMetadata, OrderDocument, OrderStatus, ProductDocument } from '@/types';
+import { getPublishedProducts } from '@/services/productService';
 
 interface ProductDetailPageProps {
   params: Promise<{ id: string }>;
@@ -14,8 +15,23 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
   const resolvedParams = use(params);
   const productId = resolvedParams.id;
   
-  // Buscar producto en mock data (en producción vendrá de Firestore)
-  const product = MOCK_PRODUCTS.find((p) => p.id === productId) || MOCK_PRODUCTS[0];
+  const initialProduct = MOCK_PRODUCTS.find((p) => p.id === productId || p.slug === productId) || MOCK_PRODUCTS[0];
+  const [product, setProduct] = useState<ProductDocument>(initialProduct);
+
+  useEffect(() => {
+    async function loadProduct() {
+      try {
+        const allProducts = await getPublishedProducts();
+        const found = allProducts.find((p) => p.id === productId || p.slug === productId);
+        if (found) {
+          setProduct(found);
+        }
+      } catch (e) {
+        console.warn('Error cargando producto:', e);
+      }
+    }
+    loadProduct();
+  }, [productId]);
 
   // Estado del formulario de personalización y pedido
   const [quantity, setQuantity] = useState(1);
@@ -140,15 +156,9 @@ export default function ProductDetailPage({ params }: ProductDetailPageProps) {
           <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href="/"
-              className="px-6 py-2.5 rounded-full bg-stone-900 text-white text-xs font-semibold hover:bg-stone-800 transition-all shadow-sm"
+              className="px-6 py-2.5 rounded-full bg-rose-500 text-white text-xs font-semibold hover:bg-rose-600 transition-all shadow-md"
             >
-              Volver al Catálogo
-            </Link>
-            <Link
-              href="/admin"
-              className="px-6 py-2.5 rounded-full bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 transition-all border border-rose-200"
-            >
-              Ver en Panel de Admin (Demo)
+              ← Seguir Explorando el Catálogo
             </Link>
           </div>
         </div>
