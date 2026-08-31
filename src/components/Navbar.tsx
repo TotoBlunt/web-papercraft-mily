@@ -14,15 +14,19 @@ export const Navbar: React.FC = () => {
         <div className="flex justify-between items-center h-16">
           
           {/* Logo & Marca */}
-          <Link href="/" className="flex items-center space-x-2 group">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-400 via-pink-300 to-amber-200 flex items-center justify-center text-white font-bold text-xl shadow-md group-hover:scale-105 transition-transform">
-              ✨
+          <Link href="/" className="flex items-center space-x-3 group">
+            <div className="w-11 h-11 rounded-full overflow-hidden bg-white/90 shadow-sm border border-rose-200/70 flex items-center justify-center group-hover:scale-105 transition-transform p-1">
+              <img
+                src="/logo.png"
+                alt="Logo Mily Vall"
+                className="w-full h-full object-contain"
+              />
             </div>
             <div className="flex flex-col">
               <span className="font-serif text-xl font-bold tracking-tight text-stone-800 group-hover:text-rose-600 transition-colors">
                 Mily Vall
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-stone-500 font-medium -mt-1">
+              <span className="text-[10px] uppercase tracking-widest text-rose-500 font-bold -mt-0.5">
                 ART & DETAILS
               </span>
             </div>

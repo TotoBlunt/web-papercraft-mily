@@ -136,6 +136,27 @@ export async function deleteProduct(productId: string): Promise<void> {
 }
 
 /**
+ * Actualiza los datos de un producto en Firestore.
+ */
+export async function updateProduct(
+  productId: string,
+  productData: Partial<ProductDocument>
+): Promise<void> {
+  const productRef = doc(db, PRODUCTS_COLLECTION, productId);
+  const now = new Date().toISOString();
+
+  await setDoc(
+    productRef,
+    {
+      ...productData,
+      id: productId,
+      updatedAt: now,
+    },
+    { merge: true }
+  );
+}
+
+/**
  * Obtiene todos los productos publicados desde Firestore.
  */
 export async function getPublishedProducts(): Promise<ProductDocument[]> {

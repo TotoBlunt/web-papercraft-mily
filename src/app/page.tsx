@@ -24,7 +24,17 @@ export default function HomePage() {
       
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-rose-100/60 via-pink-50/30 to-stone-50/50 pt-16 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
+        
+        {/* Marca de agua elegante de fondo con el logo */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.05] select-none">
+          <img
+            src="/logo.png"
+            alt="Mily Vall Logo Watermark"
+            className="w-[580px] h-[580px] object-contain transform -rotate-3 scale-110"
+          />
+        </div>
+
+        <div className="relative max-w-4xl mx-auto text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-100/80 text-rose-700 text-xs font-semibold tracking-wide shadow-sm">
             <span>✨</span> Creaciones hechas a mano con amor y detalle
           </div>
@@ -113,9 +123,17 @@ export default function HomePage() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-stone-900 text-stone-400 py-12 px-4 text-center text-xs">
-        <p className="font-serif text-white text-base font-semibold mb-2">Mily Vall</p>
-        <p>© 2026 ART & DETAILS. Hecho a mano con pasión.</p>
+      <footer className="bg-stone-900 text-stone-400 py-12 px-4 text-center text-xs space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-full overflow-hidden bg-white/95 p-1 shadow-md border border-rose-300/40 flex items-center justify-center">
+          <img src="/logo.png" alt="Mily Vall Art & Details" className="w-full h-full object-contain" />
+        </div>
+        <div>
+          <p className="font-serif text-white text-base font-semibold">Mily Vall</p>
+          <p className="text-stone-400 text-xs mt-0.5">ART & DETAILS — Flores preservadas y papelería creativa</p>
+        </div>
+        <p className="text-stone-500 text-[11px] pt-2 border-t border-stone-800/80 max-w-xs mx-auto">
+          © 2026 Mily Vall. Hecho a mano con amor y dedicación.
+        </p>
       </footer>
     </main>
   );
