@@ -14,8 +14,8 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: 'Mily Creaciones | Papelería Creativa & Flores Eternas',
-  description: 'Catálogo visual de flores eternas, papercraft 3D y papelería personalizada para eventos y momentos inolvidables.',
+  title: 'Mily Vall | ART & DETAILS',
+  description: 'Catálogo visual de flores eternas, papercraft 3D y detalles personalizados para eventos y momentos inolvidables.',
 };
 
 export default function RootLayout({

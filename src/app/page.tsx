@@ -98,8 +98,8 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="bg-stone-900 text-stone-400 py-12 px-4 text-center text-xs">
-        <p className="font-serif text-white text-base font-semibold mb-2">Mily Creaciones</p>
-        <p>© 2026 Papelería Creativa & Flores Eternas. Hecho a mano con pasión.</p>
+        <p className="font-serif text-white text-base font-semibold mb-2">Mily Vall</p>
+        <p>© 2026 ART & DETAILS. Hecho a mano con pasión.</p>
       </footer>
     </main>
   );

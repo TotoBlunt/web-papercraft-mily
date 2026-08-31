@@ -18,10 +18,10 @@ export const Navbar: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <span className="font-serif text-xl font-bold tracking-tight text-stone-800 group-hover:text-rose-600 transition-colors">
-                Mily Creaciones
+                Mily Vall
               </span>
               <span className="text-[10px] uppercase tracking-widest text-stone-500 font-medium -mt-1">
-                Papelería & Flores Eternas
+                ART & DETAILS
               </span>
             </div>
           </Link>

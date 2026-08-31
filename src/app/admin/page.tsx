@@ -223,7 +223,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-center gap-3">
           <span className="text-2xl">⚙️</span>
           <div>
-            <h1 className="font-serif text-lg font-bold">Mily Creaciones — Panel Administrativo</h1>
+            <h1 className="font-serif text-lg font-bold">Mily Vall — Panel Administrativo</h1>
             <p className="text-[11px] text-stone-400">Control de Workflow, Cotizaciones & Enlaces de Pago</p>
           </div>
         </div>
