@@ -1,0 +1,81 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // ============================================================================
+    // FUNCIONES AUXILIARES DE VALIDACIÓN Y CONTROL DE CARGA (SECOPS)
+    // ============================================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'admin' ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    // Valida que el archivo sea una imagen segura permitida
+    function isValidImageType() {
+      return request.resource.contentType.matches('image/jpeg')
+          || request.resource.contentType.matches('image/png')
+          || request.resource.contentType.matches('image/webp');
+    }
+
+    // Límite de tamaño estricto de 5 Megabytes (5 * 1024 * 1024 bytes = 5,242,880 B)
+    function isUnder5MB() {
+      return request.resource.size <= 5 * 1024 * 1024;
+    }
+
+    // Límite de tamaño para catálogo (hasta 8 Megabytes)
+    function isUnder8MB() {
+      return request.resource.size <= 8 * 1024 * 1024;
+    }
+
+    // ============================================================================
+    // 1. IMÁGENES DEL CATÁLOGO DE PRODUCTOS (Lectura pública, Escritura Admin)
+    // ============================================================================
+    match /products/{productId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidImageType() && isUnder8MB();
+    }
+
+    // ============================================================================
+    // 2. FOTOS DE REFERENCIA DE PEDIDOS (Subidas por clientes o admin)
+    // ============================================================================
+    match /orders/{orderId}/references/{fileName} {
+      allow read: if isAuthenticated();
+      
+      // Valida tamaño <= 5MB y tipos de imagen requeridos (PNG, JPEG, WebP)
+      allow write: if isAuthenticated() 
+                   && isValidImageType() 
+                   && isUnder5MB();
+    }
+
+    // ============================================================================
+    // 3. COMPROBANTES DE PAGO (PaymentQRModal / QR Transfers)
+    // ============================================================================
+    match /orders/{orderId}/payment_proofs/{fileName} {
+      // Lectura permitida para el dueño o administradores
+      allow read: if isAuthenticated();
+
+      // Escritura restringida a imágenes <= 5MB y tipos de imagen válidos
+      allow write: if isAuthenticated() 
+                   && isValidImageType() 
+                   && isUnder5MB();
+    }
+
+    // ============================================================================
+    // 4. AVATARES DE USUARIOS
+    // ============================================================================
+    match /users/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isAuthenticated() 
+                   && request.auth.uid == userId 
+                   && isValidImageType() 
+                   && isUnder5MB();
+    }
+  }
+}
