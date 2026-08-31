@@ -11,57 +11,64 @@ import {
 import { db } from './firebase';
 import { ProductDocument, ImageMetadata } from '@/types';
 import { MOCK_PRODUCTS } from '@/data/mockProducts';
+import { compressImage } from '@/utils/imageCompressor';
 
 const PRODUCTS_COLLECTION = 'products';
 const HIDDEN_MOCK_STORAGE_KEY = 'mily_hidden_mock_products';
 
 /**
- * Convierte un archivo a Base64 en el cliente (como respaldo ultra seguro).
- */
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = (error) => reject(error);
-  });
-}
-
-/**
- * Sube una imagen utilizando Vercel Blob Storage a través de la API Route /api/upload.
+ * Sube una imagen utilizando Vercel Blob Storage tras comprimirla en el navegador.
+ * Si no hay token de Vercel Blob, usa una versión Base64 altamente optimizada (~60-90 KB).
  */
 export async function uploadProductImage(file: File, folderId = 'general'): Promise<ImageMetadata> {
   const timestamp = Date.now();
   const sanitizedFileName = `${timestamp}_${file.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
 
   try {
+    // 1. Comprimir imagen en el cliente para reducir tamaño y optimizar velocidad
+    const { compressedFile, base64 } = await compressImage(file, 1000, 1000, 0.72);
+
+    // 2. Intentar subir el archivo optimizado a la API de Vercel Blob
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', compressedFile);
 
     const response = await fetch(`/api/upload?filename=${encodeURIComponent(sanitizedFileName)}`, {
       method: 'POST',
       body: formData,
     });
 
-    if (!response.ok) {
-      throw new Error(`Error en el servidor al subir imagen (${response.status})`);
+    if (response.ok) {
+      const data = await response.json();
+      // Si la API devolvió una URL real de Vercel Blob o la optimizada
+      return {
+        url: data.url,
+        storagePath: data.pathname || `products/${sanitizedFileName}`,
+        altText: file.name,
+      };
     }
 
-    const data = await response.json();
-
+    // Si la API falló, usar el Base64 comprimido (que pesa solo ~70 KB)
     return {
-      url: data.url,
-      storagePath: data.pathname || `products/${sanitizedFileName}`,
-      altText: file.name,
-    };
-  } catch (error: any) {
-    console.warn('Fallo en subida a Vercel Blob, usando Base64 fallback:', error);
-    const base64Url = await fileToBase64(file);
-    return {
-      url: base64Url,
+      url: base64,
       storagePath: `fallback/${sanitizedFileName}`,
       altText: file.name,
     };
+  } catch (error: any) {
+    console.warn('Fallback en subida de imagen:', error);
+    try {
+      const { base64 } = await compressImage(file, 800, 800, 0.65);
+      return {
+        url: base64,
+        storagePath: `fallback/${sanitizedFileName}`,
+        altText: file.name,
+      };
+    } catch {
+      return {
+        url: 'https://images.unsplash.com/photo-1561181286-d3fee7d55364?w=800&q=80',
+        storagePath: `defaults/placeholder.jpg`,
+        altText: file.name,
+      };
+    }
   }
 }
 
